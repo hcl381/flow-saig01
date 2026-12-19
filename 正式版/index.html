@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>街区客流 · 客流研判工作台</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./simpleheat.js"></script>
+<script defer src="./ort.min.js"></script>
+<script defer src="./density.js"></script>
+<script defer src="./vision.js"></script>
+<script defer src="./region.js"></script>
+<script defer src="./calibration.js"></script>
+<script defer src="./risk-heat.js"></script>
+<script defer src="./series.js"></script>
+<script defer src="./app.js"></script>
+<link rel="stylesheet" href="./agent.css">
+<script defer src="./agent.js"></script>
+</head>
+<body class="empty">
+<header><nav class="wrap row">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L38 7V18Q37 32 20 39Q3 32 2 18V7Z" fill="#1260ab" stroke="#60d8ff" stroke-width="2"/><path d="M9 29V16h9v13m5 0V10h8v19" fill="none" stroke="white" stroke-width="3"/><circle cx="13.5" cy="10" r="3.3" fill="#60e8ff"/></svg>街区客流</div>
+<div class="group"><span id="model" role="status">模型下载中</span><button class="link" id="retry" hidden>重试</button><a href="./guide.html" target="_blank" rel="noopener" data-icon="book">使用说明</a></div>
+</nav></header>
+<main class="wrap">
+<div class="row hero">
+<div><h1>客流研判</h1><p data-icon="shield">在本机浏览器处理，不外传图片，不识别人脸。</p></div>
+<div class="group upload" id="upload">
+<span class="modeLabel">识别模式</span>
+<div class="seg"><button id="fast" aria-pressed="true">快速</button><button id="detail" aria-pressed="false">精细</button></div>
+
+</div></div>
+<input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp">
+<input type="file" id="files" hidden multiple accept="image/jpeg,image/png,image/webp">
+<p class="notice" id="rights">仅用获授权的公开图片、AI 生成图或经同意的自拍，禁用真实监控图。可直接拖入 JPG、PNG、WebP 静态图片。</p>
+<div id="problem" role="alert" hidden></div>
+<div class="workspace">
+<section class="panel map">
+<div class="row bar"><div class="group name"><span class="badge" id="source">本机识别</span><b id="title">图像分析</b></div>
+<div class="group switches"><label><input type="checkbox" id="dots" checked>标记</label><label><input type="checkbox" id="heat" checked>热力图</label><label id="lineLabel"><input type="checkbox" id="line">进出线</label><label><input type="checkbox" id="hidePhoto">隐藏底图</label></div></div>
+<div class="regionBar row">
+<div class="group" id="regionTools">
+<button id="polygon" data-icon="polygon">划定区域</button><button id="select" data-icon="crop">矩形</button><button id="reset" disabled>恢复全图</button><button id="measureTool" data-icon="ruler">标定地面</button>
+</div>
+<div class="group" id="drawingTools" hidden>
+<span id="progressCorners" hidden>标定地面</span><button id="finishRegion" data-icon="check">完成区域</button><button id="undoVertex" data-icon="undo">撤上一点</button><button id="cancelRegion">取消</button>
+</div>
+<div class="group counters" aria-live="polite"><span id="regionMetric"><span id="regionLabel">区内</span> <b id="regionCount">—</b> 人</span><span id="compactArea" hidden></span><span>全图 <b id="totalCount">—</b> 人</span></div>
+</div>
+<div id="regionHint" role="status" hidden></div>
+<div id="stage">
+<div id="drop">
+<svg class="camera" viewBox="0 0 208 146" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="lens" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#38dcff"/><stop offset="1" stop-color="#4085fa"/></linearGradient></defs>
+<circle cx="104" cy="73" r="71" stroke="#368dda" opacity=".4" stroke-dasharray="1 6"/>
+<circle cx="104" cy="73" r="62" stroke="#4eaaff" opacity=".18"/>
+<path d="M39 47V29H57 M151 29H169V47 M39 98V116H57 M151 116H169V98" stroke="#418fe7" stroke-width="3"/>
+<path d="M67 52H84L91 42H117L124 52H141Q148 52 148 59V96Q148 103 141 103H67Q60 103 60 96V59Q60 52 67 52Z" fill="#12396b" stroke="url(#lens)" stroke-width="3.6"/>
+<circle cx="104" cy="76" r="18.5" fill="#0d284e" stroke="#80dfff" stroke-width="3.8"/>
+<path d="M94 76Q95 67 104 66" stroke="#4facff" stroke-width="3.5"/>
+<circle cx="136" cy="63" r="3" fill="#5ef2d4"/>
+<path d="M8 73H33M175 73H200" stroke="#2c75be" stroke-width="1.7"/>
+</svg>
+<h3>将街区图片拖到这里</h3>
+<p>导入后点「划定区域」，沿边界点选至少 3 处，闭合即可查看区内人数。</p>
+<div id="actions" class="group"><button id="pick" class="primary" data-icon="image">选择图片</button><button id="batch" data-icon="layers">导入序列</button></div>
+<small>JPG、PNG、WebP 静态图片 · 单张不超过 16 MiB、2400 万像素</small>
+</div>
+<canvas id="overlay" aria-label="当前图片和客流标记"></canvas>
+<div id="busy" role="status" hidden><b id="progress"></b><button id="cancel">取消</button></div>
+</div>
+<div id="legend" aria-live="polite" hidden></div>
+<div class="practice">
+<a href="./calibration-check.png" download="地面标定验收图.png" data-icon="save">下载标定练习图</a>
+<p>选入练习图，点「标定地面」，依次点 A、B、C、D，填 AB 12 米、BC 8 米。确认后点「划定区域」，沿金色 L 形区点六个顶点并闭合，面积约 24 m²。</p>
+</div>
+<form id="calibrationForm" hidden>
+<div class="group">
+<label>① → ②（米）<input id="widthM" type="number" inputmode="decimal" min="0" step="any" placeholder="边长"></label>
+<label>② → ③（米）<input id="heightM" type="number" inputmode="decimal" min="0" step="any" placeholder="边长"></label>
+<button class="primary" id="applyCalibration" type="submit" disabled>确认标定</button>
+</div>
+<p id="calibrationHint" role="status"></p>
+</form>
+<div class="group frames" id="timeline" hidden><button id="play" title="按顺序预览，每秒约 1 张">播放</button><button id="prev">上一张</button><input type="range" min="1" id="frame" aria-label="序列帧"><span id="position"></span><button id="next">下一张</button></div>
+<div class="row toolbar"><div class="group tools">
+<button id="move" data-icon="hand">平移</button>
+<div class="zoom"><button id="minus" aria-label="缩小" data-icon="minus"></button><button id="zoom" title="恢复原始比例">100%</button><button id="plus" aria-label="放大" data-icon="plus"></button></div>
+<span class="divider"></span>
+<button id="add" data-icon="plus">补点</button><button id="remove" data-icon="minus">删点</button><button id="undo" data-icon="undo" disabled>撤销</button>
+</div><button id="suspects" aria-pressed="true" title="切换疑点标记"><i></i>疑点 <span id="doubt">—</span></button></div>
+<div class="row caption"><span id="hint"></span><span id="timing"></span></div>
+</section>
+<aside class="panel results">
+<div class="row"><h2 id="scope">全图研判</h2><span class="badge" id="state">待复核</span></div>
+<div class="stats"><div><p>原始人数</p><strong id="raw">—</strong></div><div><p>修正人数</p><strong id="count">—</strong></div><div><p>平均密度 <small>人/m²</small></p><strong id="density">—</strong></div></div>
+<div class="measurement">
+<div class="row"><h3>地面面积 <small>m²</small></h3><span class="badge" id="areaSource">未标定</span></div>
+<div class="row reading"><strong id="measuredArea">—</strong><span>画面占比 <b id="coverage">—</b></span></div>
+<p id="areaNote">用地面已知长宽的矩形标定一次，划区后自动估算面积。</p>
+<div class="group"><button id="calibrate" disabled data-icon="ruler"><span id="calibrateText">标定地面</span></button><button id="clearCalibration" hidden>解除标定</button></div>
+<details id="manualArea"><summary>已知实际面积？手动填写</summary>
+<label class="row area"><span id="areaLabel">全图面积（m²）</span><input id="area" type="number" min="0" step="any" disabled placeholder="请填写"></label></details>
+</div>
+<b id="emptyWarning" role="status" hidden>未检出，请核实，不代表现场无人。</b><div id="risk" aria-live="polite"><div class="row"><b id="level"></b><small>区域平均预警</small></div><p id="tip"></p></div>
+<div class="params">
+<div class="row"><h3>预警参数</h3><small>初始阈值请按现场调整</small></div>
+<p>各级起始密度（人/m²）</p>
+<div class="limits"><label>黄色<input type="number" min="0" step="any" value="1" required></label><label>橙色<input type="number" min="0" step="any" value="2" required></label><label>红色<input type="number" min="0" step="any" value="3" required></label></div>
+<p id="heatHint" role="status"></p>
+</div>
+<div class="group review"><button id="confirm" disabled class="primary" data-icon="check">确认已复核</button><button id="export" disabled data-icon="save">导出报告</button></div>
+</aside>
+</div>
+<section id="agent" class="panel"></section>
+<section class="panel series">
+<div class="row heading"><div class="group"><h2>进出与逐帧人数</h2><span class="badge" id="sequence">等待导入</span></div>
+<div class="group" id="inputs"><label>间隔（秒）<input id="interval" type="number" value="3" min="0" step="any"></label><label>进出线高度 <input type="range" min="5" max="95" value="50" id="height"><output id="lineValue">50%</output></label></div></div>
+<p id="single" hidden>单张图片无法判断进出。请导入同机位、同尺寸、等间隔的静态图片，按文件名顺序分析。</p>
+<div id="multi">
+<div class="seriesGrid"><div class="flow">
+<div class="stats"><div><p>向下进入</p><strong id="entered"></strong></div><div><p>向上离开</p><strong id="exited"></strong></div></div>
+<p id="flowNote"></p></div>
+<div><div class="row"><h3 id="chartTitle">全图人数（人）</h3><small id="currentCount"></small></div>
+<svg id="chart" viewBox="0 0 680 155" role="img" aria-label="逐帧人数"></svg>
+</div></div>
+</div>
+</section>
+<details><summary>本地模型设置</summary><p>人数由内置 ZIP 密度模型计算。此处只替换人头定位模型，仅使用可信来源的单类人头检测 ONNX（输入 1×3×640×640，输出 1×5×8400，最大 128 MiB）。切换后将清空当前分析。</p><div class="group"><button id="weight">选择本机模型</button><input type="file" id="onnx" accept=".onnx" hidden><button id="builtin">恢复内置模型</button><span id="modelName"></span></div></details><footer>结果仅供提示，请人工复核漏检、误检、区域面积和阈值。密度按区域内标记点数除以地面面积计算，分级使用未取整的密度，低于黄色阈值为蓝色。</footer>
+</main>
+<dialog id="batchInfo"><h2>导入同机位序列</h2><p>同时选择 2 至 60 张同尺寸图片，按文件名中的数字自然排序。请保证相机固定，拍摄间隔一致。</p><p>估算进出需间隔不超过 3 秒。标定地面与划定区域后，整组图片复用同一范围。</p><label>拍摄间隔（秒）<input id="seconds" type="number" value="3" min="0" step="any" required></label><div class="group"><button id="close">取消</button><button class="primary" id="chooseBatch">选择序列图片</button></div></dialog>
+</body></html>
